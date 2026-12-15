@@ -1,7 +1,8 @@
 // Parser
 export { CssTsParser, CssTsTokenConsumer, cssTsTokens, CssTsContextualKeywordTypes } from './parser'
 export { CssTsParserOptions } from './parser/CssTsParser.ts'
-export { normalizeGeneratedAst, normalizeGeneratedCst, normalizeGeneratedToken, normalizeGeneratedTokens } from './parser/generated-runtime-adapter.ts'
+export { importJavaParserCst, normalizeGeneratedAst, normalizeGeneratedCst, normalizeGeneratedToken, normalizeGeneratedTokens } from './parser/generated-runtime-adapter.ts'
+export { javaListToArray, normalizeGeneratedAstType, readGeneratedField } from './parser/generated-runtime-adapter.ts'
 
 // 统一初始化
 export { CsstsInit, type RuntimeAtomData } from './init/CsstsInit'

@@ -15,8 +15,9 @@ export class CsstsInit {
 
     static init(config?: CsstsCompilerConfig): void {
         CsstsInit.reset()
-        ConfigLookup.init()
+        ConfigLookup.init(config)
         RuntimeStore.setRuntimeMap(new Map<string, RuntimeAtomData>())
+        RuntimeStore.setUsedStyles(config?.usedStyles)
     }
 
     static reset(): void {

@@ -2,9 +2,6 @@ import { SlimeCstToAst, SlimeCstToAstUtils, registerSlimeCstToAstUtil } from "@q
 import { __QinJavaUtilList } from "@qin/java-sdk-js"
 import { SubhutiCst } from "subhuti"
 import {
-  type SlimeExpression,
-  type SlimeStatement,
-  type SlimeModuleDeclaration,
   type SlimeProgram,
 } from "slime-ast"
 import { com_slime_parser_cstToAst_SlimeAstCreateUtils as SlimeAstCreateUtils } from "@qin/generated-qin-parser-ts/SlimeAstCreateUtils"
@@ -13,6 +10,8 @@ import { com_slime_ast_SourceLocation as SlimeSourceLocation } from "@qin/genera
 import { com_slime_ast_nodes_expressions_Identifier as GeneratedSlimeIdentifier } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/Identifier"
 import { com_slime_ast_nodes_expressions_Literal as GeneratedSlimeLiteral } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/Literal"
 import { com_slime_ast_nodes_expressions_CallExpression as GeneratedSlimeCallExpression } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/CallExpression"
+import { com_slime_ast_nodes_expressions_LogicalExpression as GeneratedSlimeLogicalExpression } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/LogicalExpression"
+import { com_slime_ast_nodes_expressions_ConditionalExpression as GeneratedSlimeConditionalExpression } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/ConditionalExpression"
 import { com_slime_ast_nodes_expressions_MemberExpression as GeneratedSlimeMemberExpression } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/MemberExpression"
 import { com_slime_ast_nodes_expressions_AssignmentExpression as GeneratedSlimeAssignmentExpression } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/expressions/AssignmentExpression"
 import { com_slime_ast_nodes_declarations_ClassDeclaration as GeneratedSlimeClassDeclaration } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/declarations/ClassDeclaration"
@@ -21,16 +20,14 @@ import { com_slime_ast_nodes_modules_ImportDeclaration as GeneratedSlimeImportDe
 import { com_slime_ast_nodes_misc_ImportSpecifier as GeneratedSlimeImportSpecifier } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/misc/ImportSpecifier"
 import { com_slime_ast_nodes_misc_ImportDefaultSpecifier as GeneratedSlimeImportDefaultSpecifier } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/misc/ImportDefaultSpecifier"
 import { com_slime_ast_nodes_misc_ImportNamespaceSpecifier as GeneratedSlimeImportNamespaceSpecifier } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/misc/ImportNamespaceSpecifier"
-import { com_slime_ast_nodes_misc_VariableDeclarator as GeneratedSlimeVariableDeclarator } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/misc/VariableDeclarator"
+import { com_slime_ast_nodes_declarations_VariableDeclaration as GeneratedSlimeVariableDeclaration } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/declarations/VariableDeclaration"
 import { com_slime_ast_nodes_misc_SpreadElement as GeneratedSlimeSpreadElement } from "@qin/generated-qin-parser-ts/com/slime/ast/nodes/misc/SpreadElement"
 import { com_subhuti_struct_SubhutiSourceLocation as SubhutiSourceLocation } from "@qin/generated-qin-parser-ts/SubhutiSourceLocation"
-import { normalizeGeneratedAst } from "../parser/generated-runtime-adapter.js"
+import { javaListToArray, normalizeGeneratedAst, normalizeGeneratedAstType, readGeneratedField } from "../parser/generated-runtime-adapter.js"
 import { CSSTS_CONFIG, isBuiltinAtom } from "../utils/cssClassName.js"
+import { ConfigLookup } from "../config/ConfigLookup"
 
 const QIN_OBJECT_INTERNAL_PREFIX = "__QinObject_"
-
-declare function __qin_cst_name_of__(cst: any): any
-declare function __qin_ast_type_of__(node: any): any
 
 export interface CssStyleInfo {
   name: string
@@ -60,8 +57,7 @@ export interface GroupUtilInfo {
 export class CssTsCstToAst extends SlimeCstToAst {
   private cssStyles: Map<string, CssStyleInfo> = new Map()
   private usedAtoms: Set<string> = new Set()
-  private cssSyntaxExpressions: Set<SlimeExpression> = new Set()
-  private currentVarName: string | null = null
+  private cssSyntaxExpressions: Set<any> = new Set()
   protected _hasCsstsSyntax = false
   private scopeStack: Set<string>[] = []
 
@@ -77,18 +73,11 @@ export class CssTsCstToAst extends SlimeCstToAst {
   }
 
   private cstChildren(cst: SubhutiCst | undefined | null): SubhutiCst[] {
-    if (cst == null) return []
-    const children = cst.getChildren()
-    if (children == null) return []
-    const result: SubhutiCst[] = []
-    for (let i = 0; i < children.size(); i++) {
-      result.push(children.get(i))
-    }
-    return result
+    return javaListToArray<SubhutiCst>(cst?.getChildren())
   }
 
   private cstName(cst: any): string {
-    const value = __qin_cst_name_of__(cst)
+    const value = cst?.getName()
     return value == null ? '' : '' + value
   }
 
@@ -233,11 +222,10 @@ export class CssTsCstToAst extends SlimeCstToAst {
     this.cssStyles.clear()
     this.usedAtoms.clear()
     this.cssSyntaxExpressions.clear()
-    this.currentVarName = null
     this.scopeStack = [new Set()]
   }
 
-  toProgram(cst: SubhutiCst): SlimeProgram {
+  toProgram(cst: SubhutiCst): any {
     this.resetState()
     return super.toProgram(cst)
   }
@@ -247,8 +235,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
   clearUsedAtoms() { this.usedAtoms.clear() }
 
   private isGeneratedExpressionAst(value: any): boolean {
-    const astType = __qin_ast_type_of__(value)
-    if (astType !== null && astType !== undefined && ('' + astType).length > 0) return true
+    if (normalizeGeneratedAstType(readGeneratedField(value, 'type')) !== undefined) return true
     return value instanceof GeneratedSlimeAstNode
       || value instanceof GeneratedSlimeIdentifier
       || value instanceof GeneratedSlimeLiteral
@@ -257,17 +244,17 @@ export class CssTsCstToAst extends SlimeCstToAst {
       || value instanceof GeneratedSlimeAssignmentExpression
   }
 
-  toFileAst(cst: SubhutiCst): SlimeProgram {
+  toFileAst(cst: SubhutiCst): any {
     this.resetState()
     const generatedProgram: GeneratedSlimeProgram = super.toProgram(cst) as GeneratedSlimeProgram
     if (this.usedAtoms.size > 0) {
       const body = this.ensureCsstsImports(this.javaListToArray(generatedProgram.body()))
-      return SlimeAstCreateUtils.createProgram(body as any, generatedProgram.sourceType(), generatedProgram.location()) as SlimeProgram
+      return SlimeAstCreateUtils.createProgram(body as any, generatedProgram.sourceType(), generatedProgram.location())
     }
     return generatedProgram as any
   }
 
-  protected processCsstsPostTransform(body: Array<SlimeStatement | SlimeModuleDeclaration>): Array<SlimeStatement | SlimeModuleDeclaration> {
+  protected processCsstsPostTransform(body: any[]): any[] {
     if (this.usedAtoms.size > 0) {
       return this.ensureCsstsImports(body)
     }
@@ -289,7 +276,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
    * - 分开检查可以避免重复导入，同时确保不遗漏任何必需的导入
    * - 这种细粒度的检查也便于未来扩展（如某些场景只需要部分导入）
    */
-  protected ensureCsstsImports(body: Array<SlimeStatement | SlimeModuleDeclaration>): Array<SlimeStatement | SlimeModuleDeclaration> {
+  protected ensureCsstsImports(body: any[]): any[] {
     let hasCsstsImport = false
     let hasCsstsAtomImport = false
     let hasCsstsCssImport = false
@@ -331,7 +318,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
     }
 
     // 按需添加缺失的导入
-    const newImports: SlimeModuleDeclaration[] = []
+    const newImports: GeneratedSlimeImportDeclaration[] = []
     if (!hasCsstsCssImport) newImports.push(this.createCsstsCssImport())
     if (!hasCsstsImport) newImports.push(this.createCsstsImport())
     if (!hasCsstsAtomImport) newImports.push(this.createCsstsAtomImport())
@@ -348,23 +335,23 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return body
   }
 
-  private createCsstsImport(): SlimeModuleDeclaration {
+  private createCsstsImport(): GeneratedSlimeImportDeclaration {
     const imported = this.identifier('cssts') as GeneratedSlimeIdentifier
     const local = this.identifier('cssts') as GeneratedSlimeIdentifier
     const specifier = new GeneratedSlimeImportSpecifier(imported, local, null)
-    return SlimeAstCreateUtils.createImportDeclaration([specifier], this.stringLiteral('cssts-ts'), null) as SlimeModuleDeclaration
+    return SlimeAstCreateUtils.createImportDeclaration([specifier], this.stringLiteral('cssts-ts'), null)
   }
 
-  private createCsstsAtomImport(): SlimeModuleDeclaration {
+  private createCsstsAtomImport(): GeneratedSlimeImportDeclaration {
     const imported = this.identifier('csstsAtom') as GeneratedSlimeIdentifier
     const local = this.identifier('csstsAtom') as GeneratedSlimeIdentifier
     const specifier = new GeneratedSlimeImportSpecifier(imported, local, null)
-    return SlimeAstCreateUtils.createImportDeclaration([specifier], this.stringLiteral('virtual:csstsAtom'), null) as SlimeModuleDeclaration
+    return SlimeAstCreateUtils.createImportDeclaration([specifier], this.stringLiteral('virtual:csstsAtom'), null)
   }
 
   /** 创建 import 'virtual:cssts.css' 导入（副作用导入，无 specifiers） */
-  private createCsstsCssImport(): SlimeModuleDeclaration {
-    return SlimeAstCreateUtils.createImportDeclaration([], this.stringLiteral('virtual:cssts.css'), null) as SlimeModuleDeclaration
+  private createCsstsCssImport(): GeneratedSlimeImportDeclaration {
+    return SlimeAstCreateUtils.createImportDeclaration([], this.stringLiteral('virtual:cssts.css'), null)
   }
 
   /** 收集导入的标识符到作用域 */
@@ -390,67 +377,37 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return result
   }
 
-  /** 收集变量声明到作用域，处理伪类变量 */
-  createLexicalBindingAst(cst: SubhutiCst): any {
-    const firstChild = this.cstChildren(cst)[0]
-    let varName: string | null = null
-    if (firstChild != null && firstChild.getName() === 'BindingIdentifier') {
-      const idChild = this.cstChildren(firstChild)[0]
-      if (idChild != null) {
-        const directName = idChild.getValue()
-        if (directName != null && directName.length > 0) {
-          varName = directName
-        } else {
-          const nestedIdChild = this.cstChildren(idChild)[0]
-          if (nestedIdChild != null) {
-            const nestedName = nestedIdChild.getValue()
-            if (nestedName != null && nestedName.length > 0) varName = nestedName
-          }
-        }
-      }
-    }
+  override createVariableDeclarationAst(cst: SubhutiCst): any {
+    const declaration = super.createVariableDeclarationAst(cst)
+    if (!(declaration instanceof GeneratedSlimeVariableDeclaration) || declaration.declare()) return declaration
 
-    // 收集变量名到作用域
-    if (varName != null && varName.length > 0) this.addToScope(varName)
+    const bindings = javaListToArray(declaration.declarations())
+    let changed = false
+    const updated = bindings.map(binding => {
+      const id = binding.id()
+      if (!(id instanceof GeneratedSlimeIdentifier)) return binding
+      const name = this.identifierName(id)
+      this.addToScope(name)
+      const init = binding.init()
+      if (!(init instanceof GeneratedSlimeCallExpression) || !this.cssSyntaxExpressions.has(init)) return binding
 
-    // 伪类变量处理
-    if (varName != null && varName.includes(CSSTS_CONFIG.PSEUDO_SEPARATOR)) {
-      this.currentVarName = varName
-    }
+      const [base, ...pseudos] = name.split(CSSTS_CONFIG.PSEUDO_SEPARATOR)
+      const config = ConfigLookup.pseudoClassConfig
+      if (!base || !config || !pseudos.some(pseudo => Object.hasOwn(config, pseudo))) return binding
 
-    const result: GeneratedSlimeVariableDeclarator = super.createLexicalBindingAst(cst) as GeneratedSlimeVariableDeclarator
-
-    if (this.currentVarName != null && this.currentVarName.includes(CSSTS_CONFIG.PSEUDO_SEPARATOR)) {
-      this.usedAtoms.add(this.currentVarName)
-      const initExpression: SlimeExpression = result.init() as SlimeExpression
-      if (initExpression instanceof GeneratedSlimeCallExpression) {
-        const callExpr: GeneratedSlimeCallExpression = initExpression
-        const calleeExpression: SlimeExpression = callExpr.callee() as SlimeExpression
-        if (calleeExpression instanceof GeneratedSlimeMemberExpression) {
-          const memberExpr: GeneratedSlimeMemberExpression = calleeExpression
-          const objectExpression = memberExpr.object()
-          const propertyExpression = memberExpr.property()
-          const objectName: string = objectExpression instanceof GeneratedSlimeIdentifier ? this.identifierName(objectExpression) : ''
-          const propertyName: string = propertyExpression instanceof GeneratedSlimeIdentifier ? this.identifierName(propertyExpression) : ''
-          if (objectName === 'cssts' && propertyName === 'merge') {
-            const groupUtilRef = this.createCsstsAtomMember(this.currentVarName)
-            const newArgs = [groupUtilRef, ...this.javaListToArray(callExpr.arguments())]
-            const newInit = SlimeAstCreateUtils.createCallExpression(calleeExpression as any, newArgs as any, callExpr.optional(), callExpr.location())
-            const next = SlimeAstCreateUtils.createVariableDeclarator(result.id(), newInit, result.typeAnnotation(), result.location())
-            this.currentVarName = null
-            return next
-          }
-        }
-      }
-      this.currentVarName = null
-    }
-    return result
+      this.usedAtoms.add(name)
+      const atom = this.createCsstsAtomMember(name, id.location())
+      const args = [atom, ...javaListToArray(init.arguments())]
+      const merged = SlimeAstCreateUtils.createCallExpression(init.callee(), args, init.optional(), init.location())
+      changed = true
+      return SlimeAstCreateUtils.createVariableDeclarator(id, merged, binding.typeAnnotation(), binding.location())
+    })
+    return changed ? SlimeAstCreateUtils.createVariableDeclaration(updated, declaration.kind(), declaration.location())
+      : declaration
   }
 
-
-
-  createPrimaryExpressionAst(cst: any): SlimeExpression {
-    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst) as SlimeExpression
+  createPrimaryExpressionAst(cst: any): any {
+    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst)
     if (this.cstName(cst) === "CssExpression") {
       return this.createCssExpressionAst(cst)
     }
@@ -462,8 +419,8 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return super.createPrimaryExpressionAst(cst)
   }
 
-  createExpressionAst(cst: any): SlimeExpression {
-    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst) as SlimeExpression
+  createExpressionAst(cst: any): any {
+    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst)
     if (this.cstName(cst) === "CssExpression") {
       return this.createCssExpressionAst(cst)
     }
@@ -474,8 +431,8 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return super.createExpressionAst(cst)
   }
 
-  createExpressionAstUncached(cst: any): SlimeExpression {
-    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst) as SlimeExpression
+  createExpressionAstUncached(cst: any): any {
+    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst)
     if (this.cstName(cst) === "CssExpression") {
       return this.createCssExpressionAst(cst)
     }
@@ -486,7 +443,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return super.createExpressionAstUncached(cst)
   }
 
-  createStatementListItemAst(cst: SubhutiCst): Array<SlimeStatement> {
+  createStatementListItemAst(cst: SubhutiCst): any {
     const qinObject = this.findDirectQinObjectDeclaration(cst)
     if (qinObject != null) {
       return this.createQinObjectNodes(qinObject) as any
@@ -502,7 +459,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return super.createDeclarationAst(cst)
   }
 
-  createCssExpressionAst(cst: SubhutiCst): SlimeExpression {
+  createCssExpressionAst(cst: SubhutiCst): any {
     this._hasCsstsSyntax = true
     const children = this.cstChildren(cst)
     const styleObjectCst = this.findChildByName(children, 'CssStyleObject')
@@ -564,12 +521,12 @@ export class CssTsCstToAst extends SlimeCstToAst {
    * @param rBraceLoc `}` location for the generated `)` mapping
    */
   protected createCsstsClsCallWithArgs(
-    args: SlimeExpression[],
+    args: any[],
     loc?: SubhutiSourceLocation | null,
     cssTokenLoc?: SubhutiSourceLocation | null,
     lBraceLoc?: SubhutiSourceLocation | null,
     rBraceLoc?: SubhutiSourceLocation | null
-  ): SlimeExpression {
+  ): any {
     // 创建 cssts.merge 的 loc：都使用 css 关键字的位置
     // 这样 css -> cssts.merge 形成完整的映射
     const csstsLoc = this.sourceLocationOf(cssTokenLoc, 'IdentifierName', 'cssts')
@@ -587,7 +544,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
   }
 
 
-  private extractCssPropertyExpressions(styleObjectCst: SubhutiCst | undefined): SlimeExpression[] {
+  private extractCssPropertyExpressions(styleObjectCst: SubhutiCst | undefined): any[] {
     if (styleObjectCst == null) return []
     const styleChildren = this.cstChildren(styleObjectCst)
     const elementListCst = this.findChildByName(styleChildren, 'ElementList')
@@ -596,7 +553,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
       return this.processCssAtomList(atomListCst)
     }
     const elements = this.processElementList(elementListCst)
-    const transformed: SlimeExpression[] = []
+    const transformed: any[] = []
     for (let i = 0; i < elements.length; i++) {
       transformed.push(this.transformCssPropertyExpression(elements[i]))
     }
@@ -615,9 +572,9 @@ export class CssTsCstToAst extends SlimeCstToAst {
     return result
   }
 
-  private processCssAtomList(cst: SubhutiCst | undefined): SlimeExpression[] {
+  private processCssAtomList(cst: SubhutiCst | undefined): any[] {
     if (cst == null) return []
-    const expressions: SlimeExpression[] = []
+    const expressions: any[] = []
     for (const child of this.cstChildren(cst)) {
       if (child.getName() === 'Comma' || child.getValue() === ',') {
         continue
@@ -627,6 +584,10 @@ export class CssTsCstToAst extends SlimeCstToAst {
         expressions.push(this.transformCssPropertyExpression(
           SlimeAstCreateUtils.createIdentifier(name, this.sourceLocationOf(child.getLoc()))
         ))
+      } else if (child.getName() === 'CssAtom') {
+        const expression = this.findChildByName(this.cstChildren(child), 'AssignmentExpression')
+        if (expression == null) throw new Error('CssAtom: missing AssignmentExpression')
+        expressions.push(this.transformCssPropertyExpression(this.createAssignmentExpressionAst(expression)))
       }
     }
     return expressions
@@ -636,10 +597,10 @@ export class CssTsCstToAst extends SlimeCstToAst {
    * 处理 ElementList，提取表达式并保留逗号位置信息
    * 逗号位置会被附加到前一个表达式的 commaToken 属性上
    */
-  private processElementList(cst: SubhutiCst): SlimeExpression[] {
+  private processElementList(cst: SubhutiCst): any[] {
     const children = this.cstChildren(cst)
     if (children.length === 0) return []
-    const expressions: SlimeExpression[] = []
+    const expressions: any[] = []
 
     for (let i = 0; i < children.length; i++) {
       const child = children[i]
@@ -678,7 +639,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
    * - 标识符 + 是全局样式类 → csstsAtom.xxx
    * - 其他 → 保持原样
    */
-  private transformCssPropertyExpression(expr: SlimeExpression): SlimeExpression {
+  private transformCssPropertyExpression(expr: any): any {
     if (expr == null) return expr
 
     // 标识符：判断是否是全局样式类
@@ -697,12 +658,14 @@ export class CssTsCstToAst extends SlimeCstToAst {
       return expr
     }
 
-    // 逻辑表达式：递归处理两侧
-
-    // 三元表达式：递归处理三个部分
-
-    // 函数调用：递归处理参数
-    // 其他：保持原样（字符串、展开等）
+    if (expr instanceof GeneratedSlimeLogicalExpression) {
+      return new GeneratedSlimeLogicalExpression(expr.operator(), this.transformCssPropertyExpression(expr.left()),
+        this.transformCssPropertyExpression(expr.right()), expr.location())
+    }
+    if (expr instanceof GeneratedSlimeConditionalExpression) {
+      return new GeneratedSlimeConditionalExpression(this.transformCssPropertyExpression(expr.test()),
+        this.transformCssPropertyExpression(expr.consequent()), this.transformCssPropertyExpression(expr.alternate()), expr.location())
+    }
     return expr
   }
 
@@ -711,29 +674,27 @@ export class CssTsCstToAst extends SlimeCstToAst {
    * @param propName 属性名（原子类名）
    * @param propLoc 原始标识符的位置信息，用于 source map 映射
    */
-  protected createCsstsAtomMember(propName: string, propLoc?: SubhutiSourceLocation | SlimeSourceLocation | null): SlimeExpression {
+  protected createCsstsAtomMember(propName: string, propLoc?: any): any {
     // Keep injected tokens aligned to the same source position as the atom name,
     // so virtual output does not split after `csstsAtom.`.
-    const sourcePropLoc = propLoc instanceof SlimeSourceLocation ? propLoc : this.sourceLocationOf(propLoc)
-    const atomLoc = sourcePropLoc instanceof SlimeSourceLocation
-      ? this.slimeLocationOf(sourcePropLoc, 'IdentifierName', 'csstsAtom')
-      : this.sourceLocationOf(sourcePropLoc, 'IdentifierName', 'csstsAtom')
-
-    const csstsAtomId = SlimeAstCreateUtils.createIdentifier('csstsAtom', atomLoc)
+    const sourcePropLoc: SlimeSourceLocation | null = propLoc instanceof SlimeSourceLocation
+      ? propLoc
+      : SlimeAstCreateUtils.toSourceLocation(this.sourceLocationOf(propLoc) as any)
+    const atomLoc = this.slimeLocationOf(sourcePropLoc, 'IdentifierName', 'csstsAtom')
+    const csstsAtomId = new GeneratedSlimeIdentifier('csstsAtom', atomLoc)
     // 传递原始 loc，确保 property 能正确映射回源代码
-    const propId = SlimeAstCreateUtils.createIdentifier(propName, sourcePropLoc)
-    const member = SlimeAstCreateUtils.createMemberExpression(csstsAtomId, propId, false, false, sourcePropLoc) as any
-    return member
+    const propId = new GeneratedSlimeIdentifier(propName, sourcePropLoc)
+    return new GeneratedSlimeMemberExpression(csstsAtomId, propId, false, false, sourcePropLoc)
   }
 
-  createAssignmentExpressionAst(cst: any): SlimeExpression {
-    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst) as SlimeExpression
+  createAssignmentExpressionAst(cst: any): any {
+    if (this.isGeneratedExpressionAst(cst)) return normalizeGeneratedAst(cst)
     const ast = super.createAssignmentExpressionAst(cst)
 
     // 如果右侧是 css 语法，转换为带合并的 merge
     if (ast instanceof GeneratedSlimeAssignmentExpression) {
       const assignmentAst: GeneratedSlimeAssignmentExpression = ast
-      const rightExpression: SlimeExpression = assignmentAst.right() as SlimeExpression
+      const rightExpression: any = assignmentAst.right()
       if (this.cssSyntaxExpressions.has(rightExpression)) {
         return this.transformToCssMerge(assignmentAst)
       }
@@ -752,7 +713,7 @@ export class CssTsCstToAst extends SlimeCstToAst {
    * - style = css { } → style = merge(style, ...)
    * - obj.style = css { } → obj.style = merge(obj.style, ...)
    */
-  private transformToCssMerge(ast: GeneratedSlimeAssignmentExpression): SlimeExpression {
+  private transformToCssMerge(ast: GeneratedSlimeAssignmentExpression): any {
     const leftExpr = ast.left()
     const right = ast.right()
     if (right instanceof GeneratedSlimeCallExpression) {

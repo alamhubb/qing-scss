@@ -20,6 +20,7 @@ import type {
     CssPropertyConfig,
     CssNumberCategoryConfig,
 } from './types/cssPropertyConfig';
+import { csstsDefaultConfig } from './CsstsDefaultConfig';
 
 export interface CsstsRuntimeConfigShape {
     properties: CssPropertyName[] | undefined;
@@ -67,13 +68,13 @@ function findInConfigArray<T extends Record<string, any>>(
  */
 export class ConfigLookup {
     // 内部存储
-    private static userConfig: CsstsRuntimeConfigShape | undefined;
+    private static userConfig: Partial<CsstsRuntimeConfigShape> | undefined;
 
     /**
      * 初始化配置（在入口处调用一次）
      */
-    static init(userConfig?: CsstsRuntimeConfigShape): void {
-        ConfigLookup.userConfig = undefined;
+    static init(userConfig?: Partial<CsstsRuntimeConfigShape>): void {
+        ConfigLookup.userConfig = userConfig;
     }
 
     /**
@@ -127,7 +128,8 @@ export class ConfigLookup {
 
     /** 类名前缀（自动添加 _ 分隔符，无配置时返回空字符串） */
     static get classPrefix(): string {
-        return 'cssts_';
+        const prefix = ConfigLookup.userConfig?.classPrefix ?? csstsDefaultConfig.classPrefix ?? 'cssts';
+        return prefix === '' || prefix.endsWith('_') || prefix.endsWith('-') ? prefix : prefix + '_';
     }
 
     /** 排除的关键字 */
@@ -147,12 +149,15 @@ export class ConfigLookup {
 
     /** 伪类配置 */
     static get pseudoClassConfig() {
-        return undefined;
+        return {
+            ...csstsDefaultConfig.pseudoClassConfig,
+            ...ConfigLookup.userConfig?.pseudoClassConfig,
+        };
     }
 
     /** 类组合配置 */
     static get classGroup(): Record<string, string[]> | undefined {
-        return undefined;
+        return { ...csstsDefaultConfig.classGroup, ...ConfigLookup.userConfig?.classGroup };
     }
 
     // ==================== 按名称覆盖（静态方法） ====================

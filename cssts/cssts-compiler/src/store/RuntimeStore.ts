@@ -166,6 +166,6 @@ export class RuntimeStore {
     static reset(): void {
         RuntimeStore._runtimeMap = null
         RuntimeStore._isVite = false
-        RuntimeStore._usedStyles.clear()
+        RuntimeStore._usedStyles = new Set()
     }
 }

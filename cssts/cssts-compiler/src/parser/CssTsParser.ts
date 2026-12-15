@@ -54,6 +54,46 @@ export default class CssTsParser<T extends CssTsTokenConsumer = CssTsTokenConsum
     return normalizeGeneratedTokens(tokens)
   }
 
+  parseCompleteProgram(): any {
+    let cst: ReturnType<typeof this.Program>
+    try {
+      cst = this.Program()
+    } catch (error) {
+      this.rethrowLexicalError('CSSTS', error)
+      // Subhuti throws when a successful top-level rule leaves source unconsumed.
+      if (!this.isParserFail() || (error as { getContext?: () => string })?.getContext?.() !== 'EOF') {
+        throw error
+      }
+      throw this.sourceSyntaxError('CSSTS', error)
+    }
+    if (this.isParserFail() || !this.isEof() || cst == null) {
+      throw this.sourceSyntaxError('CSSTS')
+    }
+    return cst
+  }
+
+  protected rethrowLexicalError(language: string, error: unknown): void {
+    const failure = error as {
+      getKind?: () => { name?: () => string }
+      getIndex?: () => number
+    } | null
+    if (failure?.getKind?.()?.name?.() !== 'INVALID_INPUT') return
+    const offset = failure.getIndex?.()
+    if (offset === undefined) return
+    throw new SyntaxError(`${language} lexical error at source offset ${offset}`, { cause: error })
+  }
+
+  protected sourceSyntaxError(language: string, cause?: unknown): SyntaxError {
+    const atEnd = this.isEof()
+    const token = atEnd ? null : this.LA(1)
+    const name = token?.getTokenName() ?? 'EOF'
+    const position = token?.getIndex() ?? this.getSourceCode().length
+    return new SyntaxError(
+      `${language} parse failed at token ${this.currentTokenIndex()} (${name}), source offset ${position}`,
+      { cause }
+    )
+  }
+
   expressionParamsWith(params: ExpressionParams | null = null): ExpressionParams {
     const effectiveParams: ExpressionParams = params == null
       ? new GeneratedExpressionParams() as ExpressionParams
@@ -66,17 +106,12 @@ export default class CssTsParser<T extends CssTsTokenConsumer = CssTsTokenConsum
    * 
    * 语法：
    *   css { element1, element2, ... }
-   *   css atomName
    */
   @SubhutiRule
   CssExpression(params: ExpressionParams = {} as any) {
     const expressionParams: ExpressionParams = this.expressionParamsWith(params)
     this.consumeIdentifierValue('css')
-    if (this.tokenNameAt(1) === 'LBrace') {
-      this.CssStyleObject(expressionParams)
-    } else {
-      this.tokenConsumer.IdentifierName()
-    }
+    this.CssStyleObject(expressionParams)
     return this.getCurCst()
   }
 
@@ -89,19 +124,26 @@ export default class CssTsParser<T extends CssTsTokenConsumer = CssTsTokenConsum
   CssStyleObject(params: ExpressionParams = {} as any) {
     this.tokenConsumer.LBrace()
     if (this.tokenNameAt(1) !== 'RBrace') {
-      this.CssAtomList()
+      this.CssAtomList(params)
     }
     this.tokenConsumer.RBrace()
     return this.getCurCst()
   }
 
   @SubhutiRule
-  CssAtomList() {
-    this.tokenConsumer.IdentifierName()
+  CssAtomList(params: ExpressionParams) {
+    this.CssAtom(params)
     while (this.tokenNameAt(1) === 'Comma') {
       this.tokenConsumer.Comma()
-      this.tokenConsumer.IdentifierName()
+      this.CssAtom(params)
     }
+    return this.getCurCst()
+  }
+
+  @SubhutiRule
+  CssAtom(params: ExpressionParams) {
+    if (this.tokenNameAt(1) === 'Ellipsis') this.tokenConsumer.Ellipsis()
+    this.AssignmentExpression(params)
     return this.getCurCst()
   }
 
@@ -114,7 +156,7 @@ export default class CssTsParser<T extends CssTsTokenConsumer = CssTsTokenConsum
   @SubhutiRule
   PrimaryExpression(params: ExpressionParams = {} as any) {
     const expressionParams: ExpressionParams = this.expressionParamsWith(params)
-    if (this.matchIdentifierValue('css')) {
+    if (this.matchIdentifierValue('css') && !this.lineBreakBeforeTokenAt(2) && this.tokenNameAt(2) === 'LBrace') {
       return this.CssExpression(expressionParams)
     }
     return super.PrimaryExpression(expressionParams)

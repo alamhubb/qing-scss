@@ -19,7 +19,7 @@ import {
   CSSTS_CONFIG
 } from '../utils/cssClassName.ts'
 import { generatePseudoAtoms, generateClassGroupAtoms } from '../dts/atom-generator.ts'
-import { normalizeGeneratedAst, normalizeGeneratedCst } from '../parser/generated-runtime-adapter.ts'
+import { importJavaParserCst, normalizeGeneratedAst, normalizeGeneratedCst } from '../parser/generated-runtime-adapter.ts'
 
 // 从核心文件重新导出
 export { generateCsstsAtomModule } from '../utils/csstsAtomCore'
@@ -279,17 +279,18 @@ function mergeTokenMappings(generatorMappings: any[], tokenMappings: any[]): any
   return merged
 }
 
-export function transformCssTs(code: string): TransformResultWithMapping {
+export function transformCssTs(code: string, parsedInput?: { source: string, cst: any, tokens: any[] }): TransformResultWithMapping {
   // 版本日志（只打印一次）
   if (!_transformLoggedVersion) {
     Glog.debug(`[transformCssTs v${TRANSFORM_VERSION}] initialized`)
     _transformLoggedVersion = true
   }
 
-  ConfigLookup.init({ dts: false } as any)
-
-  const parser = new CssTsParser(code)
-  const cst = normalizeGeneratedCst(parser.Program())  // 使用默认的 module 模式
+  if (parsedInput !== undefined && parsedInput.source !== code) {
+    throw new Error('CSSTS parsed input belongs to a different source')
+  }
+  const parser = parsedInput === undefined ? new CssTsParser(code) : undefined
+  const cst = normalizeGeneratedCst(parsedInput === undefined ? parser!.parseCompleteProgram() : importJavaParserCst(parsedInput.cst))
   // 使用单例，避免重复注册覆盖子类（如 OvsCstToSlimeAst）
   const ast = normalizeGeneratedAst(CssTsCstToAstUtils.toFileAst(cst))
 
@@ -302,7 +303,7 @@ export function transformCssTs(code: string): TransformResultWithMapping {
   }
 
   // 生成代码
-  const tokens = parser.parsedTokens
+  const tokens = parsedInput === undefined ? parser!.parsedTokens : parsedInput.tokens
   const result = SlimeGenerator.generator(ast, tokens)
 
   // 过滤无效的 mapping
@@ -381,13 +382,17 @@ export function generateStylesCss(): string {
   const pseudoUtils = ConfigLookup.pseudoClassConfig
   if (pseudoUtils && pseudoStyles.length > 0) {
     lines.push('/* $$ Pseudo-class styles */')
+    const emitted = new Set<string>()
     for (const { baseName, pseudos } of pseudoStyles) {
       const className = camelToKebab(baseName)
       for (const pseudo of pseudos) {
         const pseudoConfig = (pseudoUtils as Record<string, CssPropertyValueMap | undefined>)[pseudo]
         if (pseudoConfig) {
           const rule = generatePseudoCssRule(className, pseudo, pseudoConfig, prefix)
-          lines.push(rule)
+          if (!emitted.has(rule)) {
+            emitted.add(rule)
+            lines.push(rule)
+          }
         }
       }
     }
@@ -432,8 +437,8 @@ export function generateStylesCss(): string {
           lines.push(`.${fullClassName}:${item} { ${styleEntries}; }`)
         }
         // 检查是否是普通原子类（使用 RuntimeStore 而不是 generateAtomPropertyMap）
-        else if (RuntimeStore.isValidAtomName(item)) {
-          const data = RuntimeStore.getRuntimeData(item)
+        else {
+          const data = ensureRuntimeAtomData(item)
           if (data && data.group === 'atom') {
             normalProps.push(`${data.property}: ${data.value}`)
           }

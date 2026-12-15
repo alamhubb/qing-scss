@@ -30,6 +30,7 @@ const KEYWORD_VALUES = new Set([
   'inline',
   'none',
   'normal',
+  'pointer',
   'red',
   'relative',
   'solid',
@@ -52,18 +53,22 @@ function isColorLikeProperty(property: string): boolean {
  * isBuiltinAtom('myVariable') // false
  */
 export function isBuiltinAtom(name: string): boolean {
-  return RuntimeStore.isValidAtomName(name) || parseTsAtomName(name) !== null
+  return ensureRuntimeAtomData(name) !== undefined
 }
 
 export function ensureRuntimeAtomData(name: string): RuntimeAtomData | undefined {
   const existing = RuntimeStore.getRuntimeData(name)
   if (existing) return existing
   const parsed = parseTsAtomName(name)
-  if (!parsed) return undefined
-  const data: RuntimeAtomData = {
-    group: 'atom',
-    property: parsed.property,
-    value: parsed.value
+  let data: RuntimeAtomData
+  if (parsed) {
+    data = { group: 'atom', property: parsed.property, value: parsed.value, styles: undefined, pseudo: undefined, items: undefined }
+  } else if (Object.hasOwn(ConfigLookup.pseudoClassConfig, name)) {
+    data = { group: 'pseudo', property: undefined, value: undefined, styles: ConfigLookup.pseudoClassConfig[name], pseudo: name, items: undefined }
+  } else if (Object.hasOwn(ConfigLookup.classGroup ?? {}, name)) {
+    data = { group: 'classGroup', property: undefined, value: undefined, styles: undefined, pseudo: undefined, items: ConfigLookup.classGroup?.[name] }
+  } else {
+    return undefined
   }
   RuntimeStore.setRuntimeData(name, data)
   return data

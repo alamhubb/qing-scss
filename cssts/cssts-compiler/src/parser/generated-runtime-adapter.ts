@@ -1,4 +1,25 @@
-function javaListToArray<T = any>(list: any): T[] {
+import { com_subhuti_struct_SubhutiCst as GeneratedCst } from '@qin/generated-qin-parser-ts/SubhutiCst'
+import { com_subhuti_struct_SubhutiPosition as GeneratedPosition } from '@qin/generated-qin-parser-ts/SubhutiPosition'
+import { com_subhuti_struct_SubhutiSourceLocation as GeneratedSourceLocation } from '@qin/generated-qin-parser-ts/SubhutiSourceLocation'
+
+export function importJavaParserCst(input: any): GeneratedCst {
+  const result = new GeneratedCst()
+  result.setName(input.__qin_field_name)
+  result.setValue(input.__qin_field_value)
+  const children = javaListToArray(input.__qin_field_children)
+  if (children.length > 0) {
+    result.setChildren(children.map(child => importJavaParserCst(child)) as any)
+  }
+  const loc = input.__qin_field_loc
+  if (loc) {
+    const start = new GeneratedPosition(loc.start.line, loc.start.column, loc.start.index)
+    const end = new GeneratedPosition(loc.end.line, loc.end.column, loc.end.index)
+    result.setLoc(new GeneratedSourceLocation(loc.type, loc.value, loc.newLine, start, end, null, null))
+  }
+  return result
+}
+
+export function javaListToArray<T = any>(list: any): T[] {
   if (!list) return []
   if (Array.isArray(list)) return list as T[]
   if (Array.isArray(list.__items)) return list.__items as T[]
@@ -212,15 +233,11 @@ export function normalizeGeneratedCst<T = any>(cst: T): T {
   }
   if (!originalGetLoc) node.getLoc = readNormalizedLoc
   if (!originalGetLocation) node.getLocation = readNormalizedLoc
-  Object.defineProperty(node, 'getChildren', {
-    value: (name?: string) => {
-      const children = node.children
-      if (name === undefined) return children
-      return children.filter((child: any) => child.name === name)
-    },
-    configurable: true,
-    writable: true
-  })
+  if (typeof node.getChildren !== 'function') {
+    node.getChildren = (name?: string) => name === undefined
+      ? node.children
+      : node.children.filter((child: any) => child.name === name)
+  }
   if (!originalGetChild) {
     node.getChild = (name: string, index = 0) => node.children.filter((child: any) => child.name === name)[index]
   }
@@ -239,13 +256,40 @@ function recordClassSimpleName(value: any): string | undefined {
   return nestedIndex >= 0 ? simpleName.slice(nestedIndex + 1) : simpleName
 }
 
-function readGeneratedField(value: any, fieldName: string): any {
+export function readGeneratedField(value: any, fieldName: string): any {
   if (!value || typeof value !== 'object') return undefined
   if (fieldName === 'type') {
     return readStaticMemberValue(value.type, value, value.__qin_field_type)
   }
+  if (fieldName === 'name') {
+    return readStaticMemberValue(value.name, value, value.__qin_field_name)
+  }
   if (fieldName === 'value') {
     return readStaticMemberValue(value.value, value, value.__qin_field_value)
+  }
+  if (fieldName === 'raw') {
+    return readStaticMemberValue(value.raw, value, value.__qin_field_raw)
+  }
+  if (fieldName === 'operator') {
+    return readStaticMemberValue(value.operator, value, value.__qin_field_operator)
+  }
+  if (fieldName === 'prefix') {
+    return readStaticMemberValue(value.prefix, value, value.__qin_field_prefix)
+  }
+  if (fieldName === 'computed') {
+    return readStaticMemberValue(value.computed, value, value.__qin_field_computed)
+  }
+  if (fieldName === 'method') {
+    return readStaticMemberValue(value.method, value, value.__qin_field_method)
+  }
+  if (fieldName === 'shorthand') {
+    return readStaticMemberValue(value.shorthand, value, value.__qin_field_shorthand)
+  }
+  if (fieldName === 'async') {
+    return readStaticMemberValue(value.async, value, value.__qin_field_async)
+  }
+  if (fieldName === 'generator') {
+    return readStaticMemberValue(value.generator, value, value.__qin_field_generator)
   }
   if (fieldName === 'location') {
     return readStaticMemberValue(value.location, value, value.__qin_field_location ?? value.__qin_field_loc)
@@ -261,6 +305,24 @@ function readGeneratedField(value: any, fieldName: string): any {
   }
   if (fieldName === 'body') {
     return readStaticMemberValue(value.body, value, value.__qin_field_body)
+  }
+  if (fieldName === 'superClass') {
+    return readStaticMemberValue(value.superClass, value, value.__qin_field_superClass)
+  }
+  if (fieldName === 'typeAnnotation') {
+    return readStaticMemberValue(value.typeAnnotation, value, value.__qin_field_typeAnnotation)
+  }
+  if (fieldName === 'accessibility') {
+    return readStaticMemberValue(value.accessibility, value, value.__qin_field_accessibility)
+  }
+  if (fieldName === 'isStatic') {
+    return readStaticMemberValue(value.isStatic, value, value.__qin_field_isStatic)
+  }
+  if (fieldName === 'override') {
+    return readStaticMemberValue(value.override, value, value.__qin_field_override)
+  }
+  if (fieldName === 'readonly') {
+    return readStaticMemberValue(value.readonly, value, value.__qin_field_readonly)
   }
   if (fieldName === 'params') {
     return readStaticMemberValue(value.params, value, value.__qin_field_params)
@@ -280,11 +342,38 @@ function readGeneratedField(value: any, fieldName: string): any {
   if (fieldName === 'expressions') {
     return readStaticMemberValue(value.expressions, value, value.__qin_field_expressions)
   }
+  if (fieldName === 'quasis') {
+    return readStaticMemberValue(value.quasis, value, value.__qin_field_quasis)
+  }
+  if (fieldName === 'cooked') {
+    return readStaticMemberValue(value.cooked, value, value.__qin_field_cooked)
+  }
+  if (fieldName === 'block') {
+    return readStaticMemberValue(value.block, value, value.__qin_field_block)
+  }
+  if (fieldName === 'handler') {
+    return readStaticMemberValue(value.handler, value, value.__qin_field_handler)
+  }
+  if (fieldName === 'finalizer') {
+    return readStaticMemberValue(value.finalizer, value, value.__qin_field_finalizer)
+  }
+  if (fieldName === 'param') {
+    return readStaticMemberValue(value.param, value, value.__qin_field_param)
+  }
+  if (fieldName === 'label') {
+    return readStaticMemberValue(value.label, value, value.__qin_field_label)
+  }
   if (fieldName === 'decorators') {
     return readStaticMemberValue(value.decorators, value, value.__qin_field_decorators)
   }
   if (fieldName === 'typeParameters') {
     return readStaticMemberValue(value.typeParameters, value, value.__qin_field_typeParameters)
+  }
+  if (fieldName === 'returnType') {
+    return readStaticMemberValue(value.returnType, value, value.__qin_field_returnType)
+  }
+  if (fieldName === 'optional') {
+    return readStaticMemberValue(value.optional, value, value.__qin_field_optional)
   }
   if (fieldName === 'implementsTypes') {
     return readStaticMemberValue(value.implementsTypes, value, value.__qin_field_implementsTypes)
@@ -297,6 +386,9 @@ function readGeneratedField(value: any, fieldName: string): any {
   }
   if (fieldName === 'local') {
     return readStaticMemberValue(value.local, value, value.__qin_field_local)
+  }
+  if (fieldName === 'exported') {
+    return readStaticMemberValue(value.exported, value, value.__qin_field_exported)
   }
   if (fieldName === 'object') {
     return readStaticMemberValue(value.object, value, value.__qin_field_object)
@@ -328,6 +420,12 @@ function readGeneratedField(value: any, fieldName: string): any {
   if (fieldName === 'test') {
     return readStaticMemberValue(value.test, value, value.__qin_field_test)
   }
+  if (fieldName === 'update') {
+    return readStaticMemberValue(value.update, value, value.__qin_field_update)
+  }
+  if (fieldName === 'await') {
+    return readStaticMemberValue(value.await, value, value.__qin_field___qin_await)
+  }
   if (fieldName === 'consequent') {
     return readStaticMemberValue(value.consequent, value, value.__qin_field_consequent)
   }
@@ -346,6 +444,9 @@ function readGeneratedField(value: any, fieldName: string): any {
   if (fieldName === 'discriminant') {
     return readStaticMemberValue(value.discriminant, value, value.__qin_field_discriminant)
   }
+  if (fieldName === 'cases') {
+    return readStaticMemberValue(value.cases, value, value.__qin_field_cases)
+  }
   return undefined
 }
 
@@ -358,7 +459,7 @@ function pascalCaseEnumName(name: string): string {
   }).join('')
 }
 
-function normalizeGeneratedAstType(value: any): string | undefined {
+export function normalizeGeneratedAstType(value: any): string | undefined {
   if (typeof value === 'string') {
     return /^[A-Z][A-Z0-9_]*$/.test(value) ? pascalCaseEnumName(value) : value
   }
@@ -386,6 +487,7 @@ function normalizeGeneratedWrappedAstList(value: any, wrapperName: string): any[
 }
 
 function isGeneratedAstListField(nodeType: string, publicName: string): boolean {
+  if (publicName === 'consequent') return nodeType === 'SwitchCase'
   if (publicName === 'body') {
     return nodeType === 'Program'
       || nodeType === 'ClassBody'
@@ -400,8 +502,9 @@ function isGeneratedAstListField(nodeType: string, publicName: string): boolean 
     || publicName === 'elements'
     || publicName === 'properties'
     || publicName === 'expressions'
+    || publicName === 'quasis'
+    || publicName === 'cases'
     || publicName === 'decorators'
-    || publicName === 'typeParameters'
     || publicName === 'implementsTypes'
 }
 
@@ -414,8 +517,8 @@ const generatedAstArrayFields = [
   'elements',
   'properties',
   'expressions',
+  'quasis',
   'decorators',
-  'typeParameters',
   'implementsTypes'
 ]
 
@@ -423,6 +526,7 @@ const generatedAstNodeFields = [
   'source',
   'imported',
   'local',
+  'exported',
   'object',
   'property',
   'key',
@@ -434,12 +538,16 @@ const generatedAstNodeFields = [
   'left',
   'right',
   'test',
+  'update',
   'consequent',
   'alternate',
   'init',
   'id',
   'declaration',
   'discriminant',
+  'superClass',
+  'typeAnnotation',
+  'typeParameters',
   'body'
 ]
 
@@ -482,10 +590,7 @@ function generatedFieldPublicName(key: string): string | undefined {
 export function normalizeGeneratedAst<T = any>(ast: T): T {
   if (!ast || typeof ast !== 'object') return ast
   const node: any = ast
-  if (node.__csstsLegacyAst === true) {
-    normalizeGeneratedAstChildren(node)
-    return ast
-  }
+  if (node.__csstsLegacyAst === true) return ast
 
   const type = normalizeGeneratedAstType(readGeneratedField(node, 'type')) ?? recordClassSimpleName(node)
   if (!type) {
@@ -532,6 +637,12 @@ export function normalizeGeneratedAst<T = any>(ast: T): T {
   if (type === 'Property' || type === 'MethodDefinition') {
     const propertyValue = readGeneratedField(node, 'value')
     if (propertyValue !== undefined) defineAstProperty(node, 'value', normalizeGeneratedAst(propertyValue))
+  }
+  if (type === 'PropertyDefinition' || type === 'MethodDefinition') {
+    defineAstProperty(node, 'static', readGeneratedField(node, 'isStatic'))
+  }
+  if (type === 'TemplateElement' && typeof node.raw === 'string' && node.value === undefined) {
+    defineAstProperty(node, 'value', { raw: node.raw, cooked: node.cooked })
   }
 
   normalizeGeneratedAstChildren(node)

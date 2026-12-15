@@ -1,9 +1,10 @@
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { CssTsParser } from '../src/index.ts'
+import { CssTsParser, transformCssTs } from '../src/index.ts'
 import { SlimeJavascriptParser } from '@qin/generated-qin-parser-ts'
 import { csstsInheritedSyntaxSource } from './generated-parser-chain-fixture.ts'
 
@@ -111,11 +112,25 @@ requireExcludes(parserSource, 'fallback', 'CssTsParser.ts')
 requireIncludes(adapterSource, 'normalizeGeneratedCst', 'generated-runtime-adapter.ts')
 requireIncludes(adapterSource, 'javaListToArray', 'generated-runtime-adapter.ts')
 requireIncludes(adapterSource, 'pascalCaseEnumName(value)', 'generated-runtime-adapter.ts')
-requireIncludes(transformSource, 'normalizeGeneratedCst(parser.Program())', 'transform/index.ts')
+requireIncludes(transformSource, 'parser!.parseCompleteProgram()', 'transform/index.ts')
 requireIncludes(transformSource, "import { registerSlimeCstToAstUtil } from '@qin/generated-qin-parser-ts/SlimeCstToAstBridge'", 'transform/index.ts')
 requireIncludes(cstToAstSource, 'from "@qin/generated-qin-parser-ts/SlimeCstToAstBridge"', 'CssTsCstToAstUtils.ts')
 requireExcludes(cstToAstSource, 'from "slime-parser"', 'CssTsCstToAstUtils.ts')
 requireIncludes(cstToAstSource, 'extends SlimeCstToAst', 'CssTsCstToAstUtils.ts')
+
+const unclosedCss = 'const style = css { colorRed'
+assert.throws(() => transformCssTs(unclosedCss), {
+  name: 'SyntaxError',
+  message: new RegExp(`CSSTS parse failed.*EOF.*source offset ${unclosedCss.length}$`),
+})
+const trailingCssToken = 'const style = css { colorRed }; }'
+assert.throws(() => transformCssTs(trailingCssToken), {
+  name: 'SyntaxError',
+  message: new RegExp(`CSSTS parse failed.*RBrace.*source offset ${trailingCssToken.lastIndexOf('}')}$`),
+})
+assert.throws(() => transformCssTs('const style = css { "unterminated };'), {
+  name: 'SyntaxError', message: 'CSSTS lexical error at source offset 20',
+})
 
 if (!fs.existsSync(generatedParserPath)) {
   throw new Error(`CSSTS compiler must resolve the shared generated Qin parser package: ${generatedParserPath}`)
